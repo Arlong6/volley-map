@@ -1,0 +1,7 @@
+work/
+.taste-skill/
+.playwright-cli/
+__pycache__/
+.DS_Store
+.env
+.impeccable/

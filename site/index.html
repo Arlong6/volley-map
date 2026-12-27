@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>全台室內排球場地圖</title>
+  <meta name="description" content="全台室內與風雨排球場一張圖看完：能不能租、怎麼收費、打哪支電話。資料來自運動部全國運動場館資訊網。">
+  <meta property="og:title" content="全台室內排球場地圖">
+  <meta property="og:description" content="哪裡有室內排球場、能不能租、怎麼收費，一張地圖看完。">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%232152c4'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23f4bd1a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#panel">跳到場館清單</a>
+
+  <div class="app" id="app">
+    <section class="map-wrap" aria-label="地圖">
+      <div id="map" class="map"></div>
+      <div id="map-fallback" class="map-fallback" hidden>
+        <p><strong>地圖暫時載不出來。</strong></p>
+        <p>清單和每個場館的 Google 地圖連結都還能用。</p>
+        <button type="button" class="btn btn--ghost" id="map-retry">重新載入地圖</button>
+      </div>
+      <div class="map-tools">
+        <button type="button" class="tool" id="locate" aria-label="移到我的位置">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>離我最近</span>
+        </button>
+        <button type="button" class="tool" id="reset-view" aria-label="回到全台">
+          <span>全台</span>
+        </button>
+      </div>
+      <ul class="legend" aria-label="圖例">
+        <li><i class="dot dot--paid"></i>付費租借</li>
+        <li><i class="dot dot--free"></i>免費租借</li>
+        <li><i class="dot dot--none"></i>不對外</li>
+        <li><i class="dot dot--paid dot--semi"></i>空心是風雨球場</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="panel" aria-label="場館">
+      <div class="grip" id="grip">
+        <span class="grip-bar" aria-hidden="true"></span>
+        <header class="head">
+          <h1>全台室內排球場地圖</h1>
+          <p class="sub" id="summary" aria-live="polite">資料載入中</p>
+        </header>
+      </div>
+
+      <div class="views">
+        <div class="view view--list" id="view-list">
+          <form class="filters" id="filters" role="search" onsubmit="return false">
+            <label class="search">
+              <span class="visually-hidden">搜尋場館或地址</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <input type="search" id="q" placeholder="搜尋場館、學校或地址" autocomplete="off" enterkeyhint="search">
+            </label>
+            <div class="row">
+              <label class="select">
+                <span class="visually-hidden">縣市</span>
+                <select id="city"><option value="">全部縣市</option></select>
+              </label>
+              <div class="seg" role="group" aria-label="租借狀態">
+                <button type="button" data-rent="open" aria-pressed="true">可租借</button>
+                <button type="button" data-rent="free" aria-pressed="false">免費</button>
+                <button type="button" data-rent="all" aria-pressed="false">全部</button>
+              </div>
+            </div>
+            <div class="row row--chips">
+              <label class="chip"><input type="checkbox" id="k-indoor" checked><span>室內</span></label>
+              <label class="chip"><input type="checkbox" id="k-semi" checked><span>風雨球場</span></label>
+              <label class="chip"><input type="checkbox" id="k-ac"><span>有空調</span></label>
+              <label class="chip chip--end"><input type="checkbox" id="in-view"><span>只看地圖範圍</span></label>
+            </div>
+          </form>
+          <ol class="list" id="list"></ol>
+          <p class="empty" id="empty" hidden></p>
+          <footer class="foot">
+            <button type="button" class="link" id="open-about">這份資料怎麼來的</button>
+            <span id="foot-date"></span>
+          </footer>
+        </div>
+
+        <article class="view view--detail" id="view-detail" hidden tabindex="-1"></article>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="about" class="about">
+    <form method="dialog">
+      <h2>這份資料怎麼來的</h2>
+      <dl>
+        <dt>來源</dt>
+        <dd>運動部「<a href="https://iplay.sports.gov.tw" target="_blank" rel="noopener">全國運動場館資訊網</a>」，依該站的政府網站資料開放宣告使用。本站與運動部沒有合作或背書關係。</dd>
+        <dt>收錄範圍</dt>
+        <dd>官方把排球場登記為「室內設施」或「半室內（風雨型）」的場館。室外球場不收。民營球館若沒登記在官方資料裡，這裡也不會有。</dd>
+        <dt>更新</dt>
+        <dd id="about-date">抓取日期載入中</dd>
+        <dt>請先確認</dt>
+        <dd>收費、開放時間和能不能租，都是場館自己填報的，可能已經過期。出發前請先打電話問。</dd>
+        <dt>發現錯誤</dt>
+        <dd id="about-report">每個場館頁最下面有官方頁面連結，可以對照。</dd>
+      </dl>
+      <button class="btn" value="close">知道了</button>
+    </form>
+  </dialog>
+
+  <noscript><p class="noscript">這個地圖需要開啟 JavaScript 才能使用。</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

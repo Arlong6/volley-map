@@ -1,0 +1,4 @@
+{
+  "note": "固定團名單。每筆審過才加：venueId 對應 venues.json 的 id；confirmedAt 是最後一次跟開團者確認的日期，超過 90 天網站會標示「久未確認」。",
+  "groups": []
+}

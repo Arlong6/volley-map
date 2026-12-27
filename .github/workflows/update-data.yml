@@ -1,0 +1,36 @@
+# 每週一早上重抓一次官方資料。有變動才會產生 commit。
+# 場館數若比現有少超過 15%，scripts/update.sh 會中止，不覆蓋現有資料。
+name: 更新場館資料
+
+on:
+  schedule:
+    - cron: "30 21 * * 0" # UTC 週日 21:30 = 臺灣週一 05:30
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 測試整理規則
+        run: python3 -m unittest scripts/test_build_data.py
+      - name: 抓資料並整理
+        run: sh scripts/update.sh
+      - name: 有變動就提交
+        run: |
+          if git diff --quiet -- site/data/venues.json; then
+            echo "資料沒有變動"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/venues.json
+          git commit -m "更新場館資料 $(date -u +%Y-%m-%d)"
+          git push
