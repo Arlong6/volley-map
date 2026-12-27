@@ -73,6 +73,10 @@ class Helpers(unittest.TestCase):
         c = bd.court_view(fac(contact="電話 07-1 ，體衛組 電子郵件信箱： a@b.tw 寫信給租借承辦人 傳真："))
         self.assertEqual(c["contact"], "電話 07-1 ，體衛組 電子郵件信箱： a@b.tw")
 
+    def test_court_view_drops_fields_filled_with_none(self):
+        c = bd.court_view(fac(contact="電話 05-1 ，民政課 電子郵件信箱： 無 傳真： 無"))
+        self.assertEqual(c["contact"], "電話 05-1 ，民政課")
+
     def test_without_email_keeps_phone_and_unit(self):
         self.assertEqual(bd.without_email("電話 07-1 ，體衛組 電子郵件信箱： a.b@c.edu.tw"), "電話 07-1 ，體衛組")
         self.assertEqual(bd.without_email("電話 07-1 ，體衛組 電子郵件信箱： a@b.tw 傳真： 07-2"), "電話 07-1 ，體衛組 傳真： 07-2")

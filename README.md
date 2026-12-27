@@ -2,7 +2,7 @@
 
 整合全台灣室內與風雨排球場的地圖，給找場地、找臨打的人當參考。
 
-- 網站：https://arlong6.github.io/volley-map/
+- 網站：https://arlong.is-a.dev/volley-map/
 - 這是民間整理的參考資料，不是官方資訊。出發前請先向場館確認開放時間與收費。
 
 ## 資料來源

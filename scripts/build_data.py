@@ -61,6 +61,7 @@ def court_view(f):
     floor = clean(f.get("floor"))
     # 只清掉版面殘留：連結提示字、沒填內容的欄位名稱
     contact = clean(f.get("contact")).replace("寫信給租借承辦人", "")
+    contact = re.sub(r"\s*(?:電子郵件信箱|傳真)：\s*無(?=\s|$)", "", contact)
     contact = re.sub(r"\s*(?:電子郵件信箱|傳真)：\s*$", "", re.sub(r"\s{2,}", " ", contact)).strip()
     return {
         "name": clean(f.get("name")),
