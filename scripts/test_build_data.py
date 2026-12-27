@@ -134,6 +134,21 @@ class Inclusion(unittest.TestCase):
         self.assertNotIn(1, [v["id"] for v in out["venues"]])
         self.assertIn("1", [x["id"] for x in rev])
 
+    def test_keeps_previous_entry_when_detail_fetch_failed(self):
+        # 明細沒抓到（官方頁面一時回錯誤）但清單裡還有：沿用上次的資料，不要讓場館消失
+        _, prev, _ = run_build(self.lists, self.details)
+        one = next(v for v in prev["venues"] if v["id"] == 1)
+        one["name"] = "舊的一號"
+        prev["venues"].append(dict(one, id=999, name="清單已沒有"))
+        details = {k: v for k, v in self.details.items() if k != "1"}
+        r, out, _ = run_build(self.lists, details, old=prev)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = {v["id"]: v for v in out["venues"]}
+        self.assertEqual(got[1]["name"], "舊的一號")
+        self.assertNotIn(999, got)
+        self.assertEqual(out["meta"]["count"], len(out["venues"]))
+        self.assertIn("沿用", r.stdout)
+
     def test_refuses_to_overwrite_when_count_collapses(self):
         old = {"meta": {"count": 100}, "venues": []}
         r, out, _ = run_build(self.lists, self.details, old=old, min_ratio=0.85)

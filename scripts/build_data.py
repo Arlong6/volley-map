@@ -186,6 +186,18 @@ def main():
             "owner": "國民運動中心" if "國民運動中心" in (base.get("LandAttrName") or "") else "",
         })
 
+    # 這次沒抓到明細（官方頁面一時回錯誤）但清單裡還有的場館，沿用上次的資料，不讓它從地圖上消失。
+    # 清單裡已經沒有的、或這次有抓到但被規則排除的，不沿用。
+    try:
+        previous = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+    except ValueError:
+        previous = {}
+    kept = [v for v in previous.get("venues", [])
+            if str(v.get("id")) not in details and (str(v.get("id")) in V or str(v.get("id")) in inout)]
+    if kept:
+        venues.extend(kept)
+        print(f"沿用上次資料 {len(kept)} 處（這次沒抓到明細）: {[v['id'] for v in kept]}")
+
     venues.sort(key=lambda v: (v["city"], v["dist"], v["name"]))
     # 預設不公開信箱；設 KEEP_EMAIL=1 才保留
     if os.environ.get("KEEP_EMAIL") != "1":
@@ -208,10 +220,7 @@ def main():
     # 防呆：官方網站改版或抓取中斷時，場館數會大幅減少，這時不要覆蓋現有資料
     min_ratio = float(os.environ.get("MIN_RATIO", "0"))
     if min_ratio and out.exists():
-        try:
-            old = json.loads(out.read_text(encoding="utf-8"))["meta"]["count"]
-        except (ValueError, KeyError):
-            old = 0
+        old = (previous.get("meta") or {}).get("count", 0)
         if old and len(venues) < old * min_ratio:
             print(f"中止：新資料只有 {len(venues)} 處，現有 {old} 處，少太多，沒有覆蓋。", file=sys.stderr)
             sys.exit(1)
