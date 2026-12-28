@@ -13,7 +13,8 @@ export const REGIONS = {
 };
 const CITY_ORDER = Object.values(REGIONS).flat();
 const RENT_LABEL = { paid: '付費租借', free: '免費租借', none: '不對外租借', unknown: '租借狀態未登記' };
-const KIND_LABEL = { indoor: '室內', semi: '風雨球場' };
+const KIND_LABEL = { indoor: '室內', semi: '風雨球場', outdoor: '室外' };
+const KIND_MOD = { semi: 'semi', outdoor: 'outdoor' };
 // 官方資料裡有些場館只登記了「排球場館」「活動中心」這種名稱，看不出是哪個單位。
 // 名稱照舊不改，但在清單與地圖上補行政區或地址，讓人分得出來。
 const GENERIC_NAME = /^(?:室內|學生|簡易)?(?:排球|籃球|羽球|桌球|綜合)?(?:場館|球場|場|館)$|^(?:學生)?活動中心$|^(?:室內)?體育館$|^田徑場$|^(?:光電)?風雨(?:操|球)場$|^光電球場$|^半戶外(?:綜合)?球場$|^溜冰場$|[縣市]$/;
@@ -58,7 +59,7 @@ const state = {
   region: '',
   city: '',
   rent: 'open',
-  kinds: { indoor: true, semi: true },
+  kinds: { indoor: true, semi: true, outdoor: false },
   ac: false,
   inView: false,
   selectedId: null,
@@ -121,7 +122,7 @@ function passes(v) {
 }
 
 function filtersAreDefault() {
-  return !state.q && !state.region && !state.city && state.rent === 'open' && state.kinds.indoor && state.kinds.semi && !state.ac && !state.inView;
+  return !state.q && !state.region && !state.city && state.rent === 'open' && state.kinds.indoor && state.kinds.semi && !state.kinds.outdoor && !state.ac && !state.inView;
 }
 
 function applyFilters({ keepMarkers = false } = {}) {
@@ -152,7 +153,7 @@ function renderSummary() {
 function itemHTML(v) {
   const side = state.me && v._d != null ? fmtKm(v._d) : (v.ac ? '有空調' : '');
   return `<li class="item" data-id="${v.id}"><button type="button">
-    <i class="dot dot--${v.rent}${v.kind === 'semi' ? ' dot--semi' : ''}" aria-hidden="true"></i>
+    <i class="dot dot--${v.rent}${KIND_MOD[v.kind] ? ` dot--${KIND_MOD[v.kind]}` : ''}" aria-hidden="true"></i>
     <span class="name">${esc(v.name)}</span>
     <span class="side">${esc(side)}</span>
     <span class="meta">${esc([v.generic ? v.street : (state.me ? v.city + v.dist : v.dist), KIND_LABEL[v.kind], RENT_LABEL[v.rent]].filter(Boolean).join(' · '))}</span>
@@ -190,11 +191,14 @@ function markSelectedInList() {
 
 function fillCitySelect() {
   const counts = new Map();
-  state.venues.forEach((v) => counts.set(v.city, (counts.get(v.city) || 0) + 1));
+  // 只算目前有打開的類型，沒開「室外」時數字不會把室外球場算進去
+  state.venues.forEach((v) => { if (state.kinds[v.kind]) counts.set(v.city, (counts.get(v.city) || 0) + 1); });
   const cities = state.region ? REGIONS[state.region] : CITY_ORDER;
   const opts = cities.filter((c) => counts.has(c)).map((c) => `<option value="${esc(c)}">${esc(c)}（${counts.get(c)}）</option>`);
   el.city.innerHTML = `<option value="">${state.region ? `${state.region}全部縣市` : '全部縣市'}</option>${opts.join('')}`;
   el.city.value = state.city;
+  // 關掉某個類型後，原本選的縣市可能已經沒有場館，退回整區
+  if (el.city.value !== state.city) { state.city = ''; el.city.value = ''; }
 }
 
 function setRegion(region) {
@@ -458,7 +462,7 @@ async function initMap() {
       const addDot = (v) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `mk mk--${v.rent}${v.kind === 'semi' ? ' mk--semi' : ''}${v.id === state.selectedId ? ' is-selected' : ''}`;
+        b.className = `mk mk--${v.rent}${KIND_MOD[v.kind] ? ` mk--${KIND_MOD[v.kind]}` : ''}${v.id === state.selectedId ? ' is-selected' : ''}`;
         b.dataset.id = v.id;
         b.setAttribute('aria-label', `${v.name}，${KIND_LABEL[v.kind]}，${RENT_LABEL[v.rent]}`);
         b.innerHTML = `<i></i><b>${esc(v.label)}</b>`;
@@ -721,8 +725,14 @@ function bindEvents() {
     el.filters.querySelectorAll('[data-rent]').forEach((n) => n.setAttribute('aria-pressed', String(n === b)));
     applyFilters();
   });
-  $('#k-indoor').addEventListener('change', (e) => { state.kinds.indoor = e.target.checked; applyFilters(); });
-  $('#k-semi').addEventListener('change', (e) => { state.kinds.semi = e.target.checked; applyFilters(); });
+  $('#k-indoor').addEventListener('change', (e) => { state.kinds.indoor = e.target.checked; fillCitySelect(); applyFilters(); });
+  $('#k-semi').addEventListener('change', (e) => { state.kinds.semi = e.target.checked; fillCitySelect(); applyFilters(); });
+  $('#k-outdoor').addEventListener('change', (e) => {
+    state.kinds.outdoor = e.target.checked;
+    document.body.classList.toggle('has-outdoor', e.target.checked);
+    fillCitySelect();
+    applyFilters();
+  });
   $('#k-ac').addEventListener('change', (e) => { state.ac = e.target.checked; applyFilters(); });
   $('#in-view').addEventListener('change', (e) => { state.inView = e.target.checked; applyFilters({ keepMarkers: true }); });
 
@@ -741,7 +751,8 @@ function bindEvents() {
   el.empty.addEventListener('click', (e) => {
     if (!e.target.closest('#clear-filters')) return;
     Object.assign(state, { q: '', city: '', rent: 'open', ac: false, inView: false });
-    state.kinds = { indoor: true, semi: true };
+    state.kinds = { indoor: true, semi: true, outdoor: false };
+    $('#k-outdoor').checked = false; document.body.classList.remove('has-outdoor');
     setRegion('');
     el.q.value = ''; el.city.value = '';
     $('#k-indoor').checked = true; $('#k-semi').checked = true; $('#k-ac').checked = false; $('#in-view').checked = false;

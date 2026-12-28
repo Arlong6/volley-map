@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>全台室內排球場地圖</title>
-  <meta name="description" content="全台室內與風雨排球場一張圖看完：能不能租、怎麼收費、打哪支電話。資料來自運動部全國運動場館資訊網。">
+  <meta name="description" content="全台室內與風雨排球場一張圖看完，室外球場也查得到：能不能租、怎麼收費、打哪支電話。資料來自運動部全國運動場館資訊網。">
   <meta property="og:title" content="全台室內排球場地圖">
   <meta property="og:description" content="哪裡有室內排球場、能不能租、怎麼收費，一張地圖看完。">
   <meta property="og:type" content="website">
@@ -36,7 +36,8 @@
         <li><i class="dot dot--paid"></i>付費租借</li>
         <li><i class="dot dot--free"></i>免費租借</li>
         <li><i class="dot dot--none"></i>不對外</li>
-        <li><i class="dot dot--paid dot--semi"></i>空心是風雨球場</li>
+        <li class="legend-kind"><i class="dot dot--paid dot--semi"></i>空心是風雨球場</li>
+        <li class="legend-kind legend-outdoor"><i class="dot dot--paid dot--outdoor"></i>方形是室外</li>
       </ul>
     </section>
 
@@ -79,8 +80,9 @@
             <div class="row row--chips">
               <label class="chip"><input type="checkbox" id="k-indoor" checked><span>室內</span></label>
               <label class="chip"><input type="checkbox" id="k-semi" checked><span>風雨球場</span></label>
+              <label class="chip"><input type="checkbox" id="k-outdoor"><span>室外</span></label>
               <label class="chip"><input type="checkbox" id="k-ac"><span>有空調</span></label>
-              <label class="chip chip--end"><input type="checkbox" id="in-view"><span>只看地圖範圍</span></label>
+              <label class="chip chip--end" title="只列出目前地圖範圍內的場館"><input type="checkbox" id="in-view" aria-label="只列出目前地圖範圍內的場館"><span>地圖內</span></label>
             </div>
           </form>
           <ol class="list" id="list"></ol>
@@ -103,7 +105,7 @@
         <dt>來源</dt>
         <dd>運動部「<a href="https://iplay.sports.gov.tw" target="_blank" rel="noopener">全國運動場館資訊網</a>」，依該站的政府網站資料開放宣告使用。本站與運動部沒有合作或背書關係。</dd>
         <dt>收錄範圍</dt>
-        <dd>官方把排球場登記為「室內設施」或「半室內（風雨型）」的場館。室外球場不收。民營球館若沒登記在官方資料裡，這裡也不會有。</dd>
+        <dd>官方登記有排球場的場館。預設只顯示「室內設施」和「半室內（風雨型）」；室外球場也有收，要打開「室外」才會出現。公園、河濱的球場和民營球館若沒登記在官方資料裡，這裡不會有。</dd>
         <dt>更新</dt>
         <dd id="about-date">抓取日期載入中</dd>
         <dt>請先確認</dt>

@@ -117,16 +117,63 @@ class Inclusion(unittest.TestCase):
         r, out, rev = run_build(self.lists, self.details)
         self.assertEqual(r.returncode, 0, r.stderr)
         got = {v["id"]: v for v in out["venues"]}
-        self.assertEqual(sorted(got), [1, 3, 6])
+        self.assertEqual(sorted(got), [1, 2, 3, 4, 6])
         self.assertEqual((got[1]["kind"], got[1]["inferred"], got[1]["rent"]), ("indoor", False, "paid"))
         # 官方標室外但寫在 3 樓：推定室內並標記
         self.assertTrue(got[3]["inferred"])
         # 官方列為排球場館、明細沒有排球字樣：當共用場地
         self.assertEqual((got[6]["kind"], got[6]["shared"], got[6]["rent"]), ("semi", True, "free"))
-        # 室外排球場、活動中心「前」球場、API 與頁面都沒有排球的，都不收
-        self.assertEqual(sorted(x["id"] for x in rev), ["2", "4", "5"])
+        # 室外排球場、活動中心「前」球場：照官方收成室外，不推定成室內
+        self.assertEqual((got[2]["kind"], got[2]["inferred"]), ("outdoor", False))
+        self.assertEqual((got[4]["kind"], got[4]["inferred"]), ("outdoor", False))
+        # API 與頁面都沒有排球的，不收
+        self.assertEqual(sorted(x["id"] for x in rev), ["5"])
         self.assertEqual(got[1]["dist"], "大安區")
         self.assertEqual(got[1]["year"], 1986)
+
+    def test_outdoor_needs_a_volleyball_court_or_name(self):
+        # 官方把只有籃球場的操場也列進排球分類：室外的不收
+        self.lists["venues"]["7"] = venue(7, "庚國小籃球場")
+        self.lists["via"]["7"] = ["type"]; self.lists["inout"]["7"] = "outdoor"
+        self.details["7"] = {"odata": odata(7, "庚國小籃球場"), "facilities": [fac(name="籃球場")]}
+        # 名稱明講排球、但設施區塊只寫「球場」：當共用場地收成室外
+        self.lists["venues"]["8"] = venue(8, "辛國中籃排球場")
+        self.lists["via"]["8"] = ["type"]; self.lists["inout"]["8"] = "outdoor"
+        self.details["8"] = {"odata": odata(8, "辛國中籃排球場"), "facilities": [fac(name="綜合球場")]}
+        _, out, rev = run_build(self.lists, self.details)
+        got = {v["id"]: v for v in out["venues"]}
+        self.assertNotIn(7, got)
+        self.assertIn("7", [x["id"] for x in rev])
+        self.assertEqual((got[8]["kind"], got[8]["shared"]), ("outdoor", True))
+
+    def test_indoor_is_only_inferred_for_building_names(self):
+        # 籃球場寫了 2 樓和空調：名稱不是室內建物，照官方當室外
+        self.lists["venues"]["10"] = venue(10, "癸高中籃球場")
+        self.lists["via"]["10"] = ["type"]; self.lists["inout"]["10"] = "outdoor"
+        self.details["10"] = {"odata": odata(10, "癸高中籃球場"), "facilities": [fac(floor="2樓", amenities=["空調"])]}
+        # 體育館被官方標室外、又沒有樓層或空調：不收，留給人工判讀
+        self.lists["venues"]["11"] = venue(11, "子國中體育館")
+        self.lists["via"]["11"] = ["type"]; self.lists["inout"]["11"] = "outdoor"
+        self.details["11"] = {"odata": odata(11, "子國中體育館"), "facilities": [fac()]}
+        _, out, rev = run_build(self.lists, self.details)
+        got = {v["id"]: v for v in out["venues"]}
+        self.assertEqual((got[10]["kind"], got[10]["inferred"]), ("outdoor", False))
+        self.assertNotIn(11, got)
+        self.assertIn("11", [x["id"] for x in rev])
+
+    def test_sand_only_venue_is_outdoor(self):
+        self.lists["venues"]["9"] = venue(9, "壬海濱公園")
+        self.lists["via"]["9"] = ["type"]
+        self.details["9"] = {"odata": odata(9, "壬海濱公園"), "facilities": [fac(name="沙灘排球場")]}
+        _, out, _ = run_build(self.lists, self.details)
+        got = {v["id"]: v for v in out["venues"]}
+        self.assertEqual(got[9]["kind"], "outdoor")
+        self.assertEqual(got[9]["courts"][0]["name"], "沙灘排球場")
+        # 室內場館裡的沙灘排球場不算進室內球場
+        self.details["1"]["facilities"].append(fac(name="沙灘排球場"))
+        _, out, _ = run_build(self.lists, self.details)
+        one = next(v for v in out["venues"] if v["id"] == 1)
+        self.assertEqual([c["name"] for c in one["courts"]], ["排球場(館)"])
 
     def test_out_of_range_coordinates_are_rejected(self):
         self.details["1"]["odata"]["Lat"] = 0.0

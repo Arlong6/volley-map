@@ -87,13 +87,9 @@ def parse_facilities(page):
 
 
 def candidates(lists):
+    # 全部都抓：室內、風雨、室外都收錄，分類不明的留給 build_data 判讀
     V, io = lists["venues"], lists["inout"]
-    ids = [g for g, label in io.items() if label in ("indoor", "semi")]
-    # 官方標室外或沒分類、但名稱明顯是室內建物的，也抓來人工判讀
-    for g, v in V.items():
-        if io.get(g) in (None, "outdoor") and any(k in v["Name"] for k in INDOOR_NAME):
-            ids.append(g)
-    return sorted(set(ids), key=int)
+    return sorted(set(V) | set(io), key=int)
 
 
 def main():

@@ -106,12 +106,28 @@ def main():
         name = clean(od.get("Name") or base.get("Name"))
         facs = d.get("facilities", [])
         courts = [court_view(f) for f in facs if VOLLEY.search(f.get("name", "")) and "沙灘" not in f.get("name", "")]
+        sand = [court_view(f) for f in facs if VOLLEY.search(f.get("name", "")) and "沙灘" in f.get("name", "")]
         in_api = gid in V
         text = f"{name} {od.get('Introduction') or ''}"
         shared = False
+        official = inout.get(gid)
+        sand_only = False
         if not courts:
+            if sand and official not in ("indoor", "semi"):
+                # 只有沙灘排球場：當室外球場收，球場名稱會寫明是沙灘
+                courts, sand_only = sand, True
+            elif official == "outdoor":
+                # 室外場館沒有排球場區塊時，只有場館名稱或簡介明講排球才當共用場地收。
+                # 官方的排球分類常把只有籃球場、網球場的操場也列進來，不能照單全收。
+                rest = [court_view(f) for f in facs if not UNRELATED.search(f.get("name", ""))]
+                if in_api and "排球" in text and rest:
+                    courts, shared = rest, True
+                else:
+                    review.append({"id": gid, "name": name, "reason": "官方列為室外排球場館，但場館頁沒有排球場",
+                                   "official": official, "facilities": [f.get("name") for f in facs]})
+                    continue
             # 場館頁沒有名稱帶「排球」的設施。官方 API 有列它、或名稱簡介提到排球，才當成共用場地收錄
-            if in_api and ("type" in lists["via"].get(gid, []) or "排球" in text):
+            elif in_api and ("type" in lists["via"].get(gid, []) or "排球" in text):
                 courts = [court_view(f) for f in facs if not UNRELATED.search(f.get("name", ""))]
                 shared = True
             else:
@@ -126,12 +142,21 @@ def main():
                 continue
             kind, inferred = forced.get("kind", "indoor"), True
         elif kind not in ("indoor", "semi"):
-            strong = any(c["ac"] or UPPER_FLOOR.search(c["floor"]) for c in courts)
-            named = bool(INDOOR_NAME.search(name)) and not OUTDOOR_NAME.search(name) and any(c["floor"] for c in courts)
+            # 只有名稱像室內建物（體育館、活動中心…）的才考慮推定成室內；
+            # 操場、籃球場就算寫了樓層或空調，也照官方當室外
+            building = bool(INDOOR_NAME.search(name)) and not sand_only
+            strong = building and any(c["ac"] or UPPER_FLOOR.search(c["floor"]) for c in courts)
+            named = building and not OUTDOOR_NAME.search(name) and any(c["floor"] for c in courts)
             if strong or named:
                 kind, inferred = "indoor", True
+            elif sand_only or (kind == "outdoor" and (not building or OUTDOOR_NAME.search(name))):
+                # 官方標室外、名稱也不像室內建物：照官方收成室外球場（網站預設不顯示，要打開「室外」）
+                kind = "outdoor"
             else:
-                review.append({"id": gid, "name": name, "reason": "官方標室外或未分類，且沒有樓層或空調佐證",
+                # 名稱像室內建物、官方卻標室外或沒分類，又沒有樓層或空調佐證：兩邊都不敢寫，留給人工判讀
+                review.append({"id": gid, "name": name,
+                               "reason": "名稱像室內建物，但官方標室外或沒分類，且沒有樓層或空調佐證" if building
+                               else "官方沒有分類室內外，且沒有樓層或空調佐證",
                                "official": inout.get(gid), "courts": [(c["name"], c["floor"]) for c in courts],
                                "intro": clean(od.get("Introduction"))})
                 continue
