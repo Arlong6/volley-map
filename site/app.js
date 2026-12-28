@@ -3,7 +3,15 @@ import { CONFIG } from './config.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const CITY_ORDER = ['基隆市', '臺北市', '新北市', '桃園市', '新竹市', '新竹縣', '苗栗縣', '臺中市', '彰化縣', '南投縣', '雲林縣', '嘉義市', '嘉義縣', '臺南市', '高雄市', '屏東縣', '宜蘭縣', '花蓮縣', '臺東縣', '澎湖縣', '金門縣', '連江縣'];
+// 分區照國發會的區域劃分（宜蘭算北部）；澎湖、金門、連江另外歸在離島，找起來比較直覺
+export const REGIONS = {
+  北部: ['基隆市', '臺北市', '新北市', '桃園市', '新竹市', '新竹縣', '宜蘭縣'],
+  中部: ['苗栗縣', '臺中市', '彰化縣', '南投縣', '雲林縣'],
+  南部: ['嘉義市', '嘉義縣', '臺南市', '高雄市', '屏東縣'],
+  東部: ['花蓮縣', '臺東縣'],
+  離島: ['澎湖縣', '金門縣', '連江縣'],
+};
+const CITY_ORDER = Object.values(REGIONS).flat();
 const RENT_LABEL = { paid: '付費租借', free: '免費租借', none: '不對外租借', unknown: '租借狀態未登記' };
 const KIND_LABEL = { indoor: '室內', semi: '風雨球場' };
 // 官方資料裡有些場館只登記了「排球場館」「活動中心」這種名稱，看不出是哪個單位。
@@ -47,6 +55,7 @@ const state = {
   filtered: [],
   listed: [],
   q: '',
+  region: '',
   city: '',
   rent: 'open',
   kinds: { indoor: true, semi: true },
@@ -105,13 +114,14 @@ function passes(v) {
   if (state.rent === 'open' && !(v.rent === 'paid' || v.rent === 'free')) return false;
   if (state.rent === 'free' && v.rent !== 'free') return false;
   if (state.ac && !v.ac) return false;
+  if (state.region && !REGIONS[state.region].includes(v.city)) return false;
   if (state.city && v.city !== state.city) return false;
   if (state.q && !state.q.split(/\s+/).every((t) => v.search.includes(t))) return false;
   return true;
 }
 
 function filtersAreDefault() {
-  return !state.q && !state.city && state.rent === 'open' && state.kinds.indoor && state.kinds.semi && !state.ac && !state.inView;
+  return !state.q && !state.region && !state.city && state.rent === 'open' && state.kinds.indoor && state.kinds.semi && !state.ac && !state.inView;
 }
 
 function applyFilters({ keepMarkers = false } = {}) {
@@ -181,8 +191,18 @@ function markSelectedInList() {
 function fillCitySelect() {
   const counts = new Map();
   state.venues.forEach((v) => counts.set(v.city, (counts.get(v.city) || 0) + 1));
-  const opts = CITY_ORDER.filter((c) => counts.has(c)).map((c) => `<option value="${esc(c)}">${esc(c)}（${counts.get(c)}）</option>`);
-  el.city.innerHTML = `<option value="">全部縣市</option>${opts.join('')}`;
+  const cities = state.region ? REGIONS[state.region] : CITY_ORDER;
+  const opts = cities.filter((c) => counts.has(c)).map((c) => `<option value="${esc(c)}">${esc(c)}（${counts.get(c)}）</option>`);
+  el.city.innerHTML = `<option value="">${state.region ? `${state.region}全部縣市` : '全部縣市'}</option>${opts.join('')}`;
+  el.city.value = state.city;
+}
+
+function setRegion(region) {
+  state.region = region;
+  // 換區後原本選的縣市不一定還在這一區，一律回到「整區」
+  state.city = '';
+  el.filters.querySelectorAll('[data-region]').forEach((n) => n.setAttribute('aria-pressed', String(n.dataset.region === region)));
+  fillCitySelect();
 }
 
 /* ---------------- 場館詳情 ---------------- */
@@ -686,6 +706,15 @@ function bindEvents() {
   });
 
   el.filters.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-region]');
+    if (r) {
+      setRegion(r.dataset.region);
+      applyFilters();
+      // 地圖移到整個分區（不受其他篩選影響），畫面比較穩定
+      if (state.region) mapApi.fit(state.venues.filter((v) => REGIONS[state.region].includes(v.city)));
+      else mapApi.reset();
+      return;
+    }
     const b = e.target.closest('[data-rent]');
     if (!b) return;
     state.rent = b.dataset.rent;
@@ -713,6 +742,7 @@ function bindEvents() {
     if (!e.target.closest('#clear-filters')) return;
     Object.assign(state, { q: '', city: '', rent: 'open', ac: false, inView: false });
     state.kinds = { indoor: true, semi: true };
+    setRegion('');
     el.q.value = ''; el.city.value = '';
     $('#k-indoor').checked = true; $('#k-semi').checked = true; $('#k-ac').checked = false; $('#in-view').checked = false;
     el.filters.querySelectorAll('[data-rent]').forEach((n) => n.setAttribute('aria-pressed', String(n.dataset.rent === 'open')));
