@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- 分享預覽圖（site/og.png）的版面。用 1200x630 的視窗開這一頁再截圖，做法見 README。 -->
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>分享預覽圖</title>
+<style>
+  :root {
+    --ink: #14213d; --ink-2: #4a5568; --wash: #f4f6f9;
+    --blue: #2152c4; --yellow: #f4bd1a; --gray: #8b93a1;
+    --font: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  html, body { margin: 0; }
+  body {
+    width: 1200px; height: 630px; overflow: hidden; position: relative;
+    background: var(--wash); color: var(--ink); font-family: var(--font);
+  }
+  .text { position: absolute; left: 76px; top: 0; bottom: 0; width: 640px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { margin: 0; font-size: 112px; line-height: 1.12; font-weight: 700; letter-spacing: 0.01em; }
+  .sub { margin: 30px 0 0; font-size: 34px; line-height: 1.45; color: var(--ink-2); font-weight: 500; }
+  .legend { margin: 44px 0 0; padding: 0; list-style: none; display: flex; gap: 30px; font-size: 24px; color: var(--ink-2); }
+  .legend li { display: inline-flex; align-items: center; gap: 10px; }
+  .legend i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  svg { position: absolute; right: 64px; top: 28px; }
+</style>
+</head>
+<body>
+  <div class="text">
+    <h1>全台室內<br>排球場地圖</h1>
+    <p class="sub" id="sub"></p>
+    <ul class="legend">
+      <li><i style="background:var(--blue)"></i>付費租借</li>
+      <li><i style="background:var(--yellow)"></i>免費</li>
+      <li><i style="background:var(--gray)"></i>不對外</li>
+    </ul>
+  </div>
+  <svg id="map" width="436" height="574" aria-hidden="true"></svg>
+<script type="module">
+  // 每個點是一處場館，點的位置就是經緯度，所以點本身會排出臺灣的形狀。
+  const W = 436, H = 574, PAD = 8;
+  const LNG = [119.25, 122.15], LAT = [21.85, 25.35];
+  const K = Math.cos(23.6 * Math.PI / 180);
+  const sx = (W - PAD * 2) / ((LNG[1] - LNG[0]) * K), sy = (H - PAD * 2) / (LAT[1] - LAT[0]);
+  const s = Math.min(sx, sy);
+  const { venues } = await (await fetch('../site/data/venues.json')).json();
+  const COLOR = { paid: '#2152c4', free: '#f4bd1a', none: '#8b93a1' };
+  const ORDER = { none: 0, paid: 1, free: 2 };
+  const inside = venues.filter((v) => v.lng >= LNG[0] && v.lng <= LNG[1] && v.lat >= LAT[0] && v.lat <= LAT[1]);
+  inside.sort((a, b) => (a.kind === 'outdoor' ? 0 : 1) - (b.kind === 'outdoor' ? 0 : 1) || ORDER[a.rent] - ORDER[b.rent]);
+  const svg = document.getElementById('map');
+  svg.innerHTML = inside.map((v) => {
+    const x = PAD + (v.lng - LNG[0]) * K * s, y = PAD + (LAT[1] - v.lat) * s;
+    const out = v.kind === 'outdoor';
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${out ? 3 : 4.5}" fill="${COLOR[v.rent]}" fill-opacity="${out ? 0.5 : 0.95}"/>`;
+  }).join('');
+  const round = Math.floor(venues.length / 100) * 100;
+  document.getElementById('sub').innerHTML = `${round} 多處場館<br>能不能租、怎麼收費，一張圖看完`;
+  document.body.dataset.ready = String(inside.length);
+</script>
+</body>
+</html>

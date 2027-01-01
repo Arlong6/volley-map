@@ -25,3 +25,9 @@ cd site && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 設定（Google 地圖金鑰、回報表單網址）在 `site/config.js`。
+
+埠號要用 8765，Google 地圖金鑰只允許這個本機網址。
+
+## 分享預覽圖
+
+`site/og.png` 是連結貼到 LINE、Facebook 時顯示的圖，版面在 `scripts/og.html`，圖上的點就是各場館的位置。要重做時在專案根目錄開一個靜態伺服器，用 1200x630 的視窗開 `scripts/og.html` 截圖存成 `site/og.png`。
